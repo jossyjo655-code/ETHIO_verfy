@@ -1,0 +1,9 @@
+.git
+.env
+.env.*
+!.env.example
+.local-db*
+node_modules
+dist
+ethio-verfy
+*.zip
