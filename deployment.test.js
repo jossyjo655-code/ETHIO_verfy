@@ -61,7 +61,11 @@ test('database sessions, staff accounts and verification survive a server restar
     const admin=await request('/login',{user:'testadmin',password:'OriginalAdmin123!'});
     const other=await request('/login',{user:'testadmin',password:'OriginalAdmin123!'});
     assert.equal(admin.code,200);
-    assert.equal((await request('/staff',{id:'newstaff',name:'New Staff',role:'cashier',password:'StaffPassword123!'},admin.cookie)).code,201);
+    const staffDetails={id:'  A  ',name:'New Staff',role:'cashier',password:'StaffPassword123!'};
+    const created=await request('/staff',staffDetails,admin.cookie);
+    assert.equal(created.code,201);
+    assert.equal(created.body.id,'a');
+    assert.equal((await request('/staff',{...staffDetails,id:'a'},admin.cookie)).code,409);
     assert.equal((await request('/me/password',{currentPassword:'WrongPassword123!',newPassword:'UpdatedAdmin123!'},admin.cookie)).code,400);
     assert.equal((await request('/me/password',{currentPassword:'OriginalAdmin123!',newPassword:'UpdatedAdmin123!'},admin.cookie)).code,200);
     assert.equal((await request('/me',undefined,other.cookie)).code,401);
@@ -76,7 +80,7 @@ test('database sessions, staff accounts and verification survive a server restar
     assert.equal((await request('/login',{user:'testadmin',password:'OriginalAdmin123!'})).code,401);
     assert.equal((await request('/login',{user:'testadmin',password:'UpdatedAdmin123!'})).code,200);
     assert.equal((await request('/verify',{provider:'demo',reference:'DEMO-1001',expectedAmount:'1000'},admin.cookie)).body.status,'DUPLICATE');
-    const staff=await request('/login',{user:'  NEWSTAFF  ',password:'StaffPassword123!'});
+    const staff=await request('/login',{user:'  A  ',password:'StaffPassword123!'});
     assert.equal(staff.code,200);
     assert.equal(staff.body.role,'cashier');
     assert.equal((await request('/staff',undefined,staff.cookie)).code,403);

@@ -417,8 +417,8 @@ function Staff(){
     <form className="panel work-panel stack" onSubmit={create}>
       <h2>Add staff member</h2>
       <label>Display name<input name="name" maxLength={100} required/></label>
-      <label>Username<input name="id" autoComplete="off" pattern={/[a-z0-9][a-z0-9._\x2D]{2,39}/.source} maxLength={40} required aria-describedby="staff-username-help"/></label>
-      <small id="staff-username-help">Use 3–40 lowercase letters, numbers, dots, underscores, or hyphens. Start with a letter or number.</small>
+      <label>Username<input name="id" autoComplete="off" spellCheck="false" required aria-describedby="staff-username-help"/></label>
+      <small id="staff-username-help">Use 1–40 characters. Start with a letter or number. Dots, underscores, and hyphens are allowed. Capitalization does not matter.</small>
       <label>Role<select name="role"><option value="cashier">Cashier</option><option value="admin">Administrator</option></select></label>
       <label>Password<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required/></label>
       {result.error&&<p className="error" role="alert">{result.error}</p>}

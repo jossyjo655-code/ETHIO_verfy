@@ -142,11 +142,17 @@ app.get('/api/staff',async(req,res)=>{
 app.post('/api/staff',async(req,res)=>{
   if (req.account.role!=='admin') return res.sendStatus(403);
   const {id,name,role,password} = req.body || {};
-  if (typeof id!=='string' || !/^[a-z0-9][a-z0-9._-]{2,39}$/.test(id) || !validName(name) || !['admin','cashier'].includes(role) || typeof password!=='string' || password.length<12 || password.length>128 || !password.trim()) {
+  const username = typeof id==='string' ? id.trim().toLowerCase() : '';
+  if (!/^[a-z0-9][a-z0-9._-]{0,39}$/.test(username)) {
+    return res.status(400).json({message:'Use 1–40 letters, numbers, dots, underscores, or hyphens. Start with a letter or number.'});
+  }
+  if (!validName(name) || !['admin','cashier'].includes(role) || typeof password!=='string' || password.length<12 || password.length>128 || !password.trim()) {
     return res.status(400).json({message:'Enter a valid username, display name, role, and a password of 12–128 characters.'});
   }
   const [salt,hash] = await passwordRecord(password);
-  const {rows} = await query('INSERT INTO staff_accounts (id,name,role,salt,password_hash) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id,name,role',[id,name.trim(),role,salt,hash]);
+  const {rows} = await query(`INSERT INTO staff_accounts (id,name,role,salt,password_hash)
+    SELECT $1,$2,$3,$4,$5 WHERE NOT EXISTS (SELECT 1 FROM staff_accounts WHERE lower(id)=$1)
+    ON CONFLICT DO NOTHING RETURNING id,name,role`,[username,name.trim(),role,salt,hash]);
   if (!rows.length) return res.status(409).json({message:'That username already exists.'});
   res.status(201).json(rows[0]);
 });

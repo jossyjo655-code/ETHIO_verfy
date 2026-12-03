@@ -19,7 +19,7 @@ For hot reload, run `npm run api` and `npm run dev` in separate terminals and op
 
 ## Staff accounts and profiles
 
-Sign in as an administrator and open **Staff accounts** to list accounts or create a cashier or administrator. Enter a display name, a unique lowercase username, and a password of 12–128 characters. The new staff member can sign in with that username and password.
+Sign in as an administrator and open **Staff accounts** to list accounts or create a cashier or administrator. Enter a display name, a unique username of 1–40 characters, and a password of 12–128 characters. Usernames start with a letter or number and can also contain dots, underscores, or hyphens. Capitalization does not matter when creating a username or signing in with it.
 
 Both roles can use **My profile** to update their own display name. The username and role are shown for reference. Existing audit records retain the cashier name recorded at the time of verification.
 
