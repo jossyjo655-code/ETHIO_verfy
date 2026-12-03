@@ -153,6 +153,9 @@ export function cbeReceiptRequest(provider, id) {
     reference:legacy[1].toUpperCase(),format:'pdf'
   };
 }
+function recipientMismatch() {
+  return {status:'FAILED',reason:'RECIPIENT_MISMATCH',message:'The receipt’s receiving account or phone number does not match your saved destination. This payment was not verified.'};
+}
 export function parseCbeReceiptText(text, provider, id) {
   if (!/Commercial Bank of Ethiopia/i.test(text) || !/Customer Receipt/i.test(text)) throw Error('The bank response is not a CBE customer receipt.');
   const reference = text.match(/Reference\s*(?:No\.?|Number)[^\n]*?\b(FT[A-Z0-9]{9,10})\b/i)?.[1];
@@ -160,7 +163,7 @@ export function parseCbeReceiptText(text, provider, id) {
   if (normalize(reference)!==normalize(id)) return {status:'FAILED',message:'The bank receipt reference does not match this transaction.'};
   const receiver = text.match(/\bReceiver\s*:?\s*([^\n]+)\s*\n\s*Account\s*:?\s*([\d*Xx -]+)/i);
   if (!receiver)throw Error('The CBE receipt receiver could not be read.');
-  if (!receiverMatches(receiver[2],receiver[1],provider)) return {status:'FAILED',message:'The bank receipt receiver does not match your saved receiving account or holder name.'};
+  if (!receiverMatches(receiver[2],receiver[1],provider)) return recipientMismatch();
   const amount = money(text.match(/Transferred\s+Amount\s*:?\s*([\d,.]+)\s*ETB/i)?.[1]);
   const date = text.match(/Payment\s+Date\s*&\s*Time\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{4}),?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)/i);
   if (!amount || !date) throw Error('The bank receipt amount or payment date could not be read.');
@@ -174,13 +177,20 @@ export function parseCbeReceiptText(text, provider, id) {
 export function receiverMatches(account, name, provider) {
   const digits = value => String(value || '').replace(/[^0-9]/g,'');
   const words = value => String(value || '').normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  const wallet = ['telebirr','mpesa','ebirr','kaafi-ebirr','coopay-ebirr'].includes(provider.id);
+  const phone = value => value.replace(/^(?:251|0)([79]\d{8})$/,'$1');
   const expected = digits(provider.accountNumber || provider.suffix);
   const actual = digits(account);
-  const accountMatch = expected.length>=4 && actual.length>=4 &&
-    (provider.accountNumber ? actual===expected : actual.endsWith(expected));
+  if (actual.length>=4) {
+    if (expected.length<4) return false;
+    if (!provider.accountNumber) return actual.endsWith(expected);
+    const masked = String(account).replace(/[\s-]/g,'').match(/^(\d*)[*Xx•]+(\d{4,})$/);
+    if (masked) return expected.startsWith(masked[1]) && expected.endsWith(masked[2]);
+    return wallet ? phone(actual)===phone(expected) : actual===expected;
+  }
   const expectedWords = words(provider.holderName);
   const nameMatch = expectedWords.some(word=>words(name).includes(word));
-  return accountMatch || nameMatch;
+  return !actual && nameMatch;
 }
 async function automaticReceipt(body, provider, id) {
   const aliases = {
@@ -245,7 +255,7 @@ async function automaticReceipt(body, provider, id) {
   if(!status)throw Error('The payment status could not be read.');
   if(!/^(completed|successful|success|paid|settled)$/i.test(status))return {status:'FAILED',message:'The provider has not confirmed a successful payment.'};
   if(!get('account') && !get('receiver'))throw Error('The receipt receiver could not be read.');
-  if(!receiverMatches(get('account'),get('receiver'),provider))return {status:'FAILED',message:'The receiving account and holder name do not match your saved destination.'};
+  if(!receiverMatches(get('account'),get('receiver'),provider))return recipientMismatch();
   const currency=get('currency');
   if(currency && normalize(currency)!=='ETB')return {status:'FAILED',message:'The receipt currency is not ETB.'};
   const amount=money(get('amount').replace(/\s*Birr$/i,'').trim());
@@ -288,9 +298,10 @@ export async function parseReceipt(body, provider, id) {
   const currency = get('currency');
   if (provider.fields.currency && !currency) throw Error('Receipt currency could not be read');
   if (!get('id') || !get('status')) throw Error('Receipt fields could not be read');
-  if (get('id') !== id || !provider.success.split('|').some(s=>normalize(s)===normalize(get('status'))) || !receiverMatches(account,get('receiver'),provider) || (currency && normalize(currency) !== 'ETB')) {
-    return { status:'FAILED', message:'The portal receipt did not match the reference, destination account, currency, or successful payment status.' };
-  }
+  if (get('id') !== id) return {status:'FAILED',message:'The provider receipt reference does not match.'};
+  if (!provider.success.split('|').some(s=>normalize(s)===normalize(get('status')))) return {status:'FAILED',message:'The provider has not confirmed a successful payment.'};
+  if (!receiverMatches(account,get('receiver'),provider)) return recipientMismatch();
+  if (currency && normalize(currency) !== 'ETB') return {status:'FAILED',message:'The receipt currency is not ETB.'};
   if (!validId(canonical) || !amount || !timestamp || !sender) throw Error('Required receipt details could not be read');
   return { status:'VERIFIED', amount, timestamp, sender:sender.slice(0,180), canonical };
 }

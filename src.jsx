@@ -28,8 +28,8 @@ async function api(path,body) {
   }
   return data;
 }
-function Badge({status}) {
-  return <span className={'badge '+status.toLowerCase()}>{status==='VERIFIED' ? <Check size={13}/> : status==='UNAVAILABLE' ? <Clock3 size={13}/> : <CircleAlert size={13}/>} {statusLabel[status]}</span>;
+function Badge({status,label=statusLabel[status]}) {
+  return <span className={'badge '+status.toLowerCase()}>{status==='VERIFIED' ? <Check size={13}/> : status==='UNAVAILABLE' ? <Clock3 size={13}/> : <CircleAlert size={13}/>} {label}</span>;
 }
 function Login({onLogin,staffSetup,onStaffSetup}) {
   const [error,setError]=useState('');
@@ -230,8 +230,8 @@ function Verify({providers,config,shift,refresh,action,account,configureProvider
     </section>
     <div className="stack">
       <section className="panel side-panel"><div className="section-title"><span className="icon-box"><ShieldCheck size={19}/></span><div><h2>Verification result</h2><p aria-live="polite">{result ? 'Latest verification attempt' : 'Results appear here after you verify.'}</p></div></div>
-        {result ? <div className="result" aria-live="polite"><Badge status={result.status}/><p>{result.providerName} · {result.reference}</p>
-          {result.status==='VERIFIED' ? <dl><dt>Verified amount</dt><dd className="result-amount">{etb(result.amount)}</dd><dt>Sender</dt><dd>{result.sender}</dd><dt>Transaction time</dt><dd>{date(result.timestamp)}</dd></dl> : <p>{result.message}</p>}
+        {result ? <div className="result" aria-live="polite"><Badge status={result.status} label={result.reason==='RECIPIENT_MISMATCH' ? 'Recipient mismatch' : undefined}/><p>{result.providerName} · {result.reference}</p>
+          {result.status==='VERIFIED' ? <><p>Payment verified for your receiving account.</p><dl><dt>Verified amount</dt><dd className="result-amount">{etb(result.amount)}</dd><dt>Sender</dt><dd>{result.sender}</dd><dt>Transaction time</dt><dd>{date(result.timestamp)}</dd></dl></> : <p>{result.message}</p>}
           {result.previous && <p>Previously verified by <strong>{result.previous.cashier}</strong> on {date(result.previous.at)}.</p>}</div> : <div className="result empty-result"><ShieldCheck size={29}/><span>Awaiting a transaction</span></div>}
       </section>
       <section className="panel side-panel"><div className="section-title"><span className="icon-box"><Wallet size={19}/></span><div><h2>Cashier shift</h2><p>{shift && !shift.closed ? 'Opened '+date(shift.opened) : 'Open a shift to verify payments.'}</p></div></div>

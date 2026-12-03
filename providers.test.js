@@ -34,6 +34,7 @@ test('receipt links resolve only for their selected provider and configured temp
 test('mapped receipt must match reference, success, account, and supplied currency',async()=>{
   assert.deepEqual(await parse(),{status:'VERIFIED',amount:123405,sender:'Hana Bekele',timestamp:'2026-11-23T13:00:00.000Z',canonical:'FT123'});
   for(const patch of [{ref:'OTHER'},{status:'PENDING'},{account:'•••• 5678'},{currency:'USD'}])assert.equal((await parse(patch)).status,'FAILED');
+  assert.equal((await parse({account:'•••• 5678'})).reason,'RECIPIENT_MISMATCH');
   await assert.rejects(parse({time:'unknown'}));
   await assert.rejects(parse({time:'2026-02-30 16:00:00'}));
   await assert.rejects(parse({time:'2026-11-23 24:00:00'}));
@@ -61,20 +62,25 @@ test('HTML receipt mappings apply reference and receiving account checks',async(
 
 
 
-test('receiver matches an account or a normalized name word',()=>{
+test('a visible recipient number takes precedence over the holder name',()=>{
   const destination={accountNumber:'1000123456',holderName:'Abebe'};
   assert.equal(receiverMatches('1000123456','Someone Else',destination),true);
-  assert.equal(receiverMatches('999999','ABEBE - Kebede Tesfaye',destination),true);
+  assert.equal(receiverMatches('999999','ABEBE - Kebede Tesfaye',destination),false);
+  assert.equal(receiverMatches('','ABEBE - Kebede Tesfaye',destination),true);
+  assert.equal(receiverMatches('****3456','Someone Else',destination),true);
+  assert.equal(receiverMatches('****9999','Abebe',destination),false);
   assert.equal(receiverMatches('999999','Abebech',destination),false);
   assert.equal(receiverMatches('3456','Someone Else',destination),false);
+  assert.equal(receiverMatches('+251911234567','Abebe',{id:'telebirr',accountNumber:'0911234567'}),true);
+  assert.equal(receiverMatches('+251911234568','Abebe',{id:'telebirr',accountNumber:'0911234567',holderName:'Abebe'}),false);
 });
 test('automatic reader checks provider receipt evidence',async()=>{
   const destination={automatic:true,accountNumber:'1000123456',holderName:'Abebe'};
-  const receipt={transactionId:'FT123',amount:'120.00',receiverAccount:'999999',
+  const receipt={transactionId:'FT123',amount:'120.00',receiverAccount:'1000123456',
     receiverName:'ABEBE Kebede',status:'Completed',transactionDate:'2026-12-01 12:00:00'};
   assert.equal((await parseReceipt(JSON.stringify(receipt),destination,'FT123')).status,'VERIFIED');
   assert.equal((await parseReceipt(JSON.stringify({...receipt,status:'Pending'}),destination,'FT123')).status,'FAILED');
-  assert.equal((await parseReceipt(JSON.stringify({...receipt,receiverName:'Other Person'}),destination,'FT123')).status,'FAILED');
+  assert.equal((await parseReceipt(JSON.stringify({...receipt,receiverAccount:'999999'}),destination,'FT123')).reason,'RECIPIENT_MISMATCH');
 });
 
 test('CBE FT routing uses the saved receiving account',()=>{
@@ -95,5 +101,5 @@ test('CBE PDF text requires matching reference, receiver and transferred amount'
   assert.equal(result.amount,49961);
   assert.equal(result.timestamp,'2026-11-08T18:41:00.000Z');
   assert.equal(parseCbeReceiptText(text,provider,'FT26313GYBJ2').status,'FAILED');
-  assert.equal(parseCbeReceiptText(text,{accountNumber:'9999999999999',holderName:'OTHER'},'FT26313GYBJ1').status,'FAILED');
+  assert.equal(parseCbeReceiptText(text,{accountNumber:'9999999999999',holderName:'MUNIR'},'FT26313GYBJ1').reason,'RECIPIENT_MISMATCH');
 });

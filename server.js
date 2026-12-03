@@ -269,12 +269,14 @@ app.post('/api/verify',rateLimit({windowMs:60_000,limit:80}),async(req,res)=>{
     const checked = results.filter(Boolean);
     const matches = checked.filter(item=>['VERIFIED','DUPLICATE'].includes(item.result.status));
     if(matches.length>1)return res.status(400).json({message:'More than one provider matched. Use the complete receipt link.'});
-    const resolved = matches[0] || (checked.length===1 ? checked[0] : null);
+    const mismatches = checked.filter(item=>item.result.reason==='RECIPIENT_MISMATCH');
+    const resolved = matches[0] || (checked.length===1 ? checked[0] : null) ||
+      (mismatches.length===1 ? mismatches[0] : null);
     if(!resolved) {
-      const status = checked.some(item=>item.result.status==='UNAVAILABLE') ? 'UNAVAILABLE' : 'UNVERIFIED';
+      const status = mismatches.length ? 'FAILED' : checked.some(item=>item.result.status==='UNAVAILABLE') ? 'UNAVAILABLE' : 'UNVERIFIED';
       const message = checked.length ? checked.map(({destination,result})=>destination.name+': '+result.message).join(' ') : 'No configured receiving account matches this receipt link. Save the receiving account for its provider in Destinations.';
       await query('INSERT INTO attempts(cashier,cashier_id,provider,reference,status,shift_id) VALUES($1,$2,$3,$4,$5,$6)',[req.account.name,req.account.id,'auto',String(reference || '').slice(0,2048),status,shift.id]);
-      return res.json({status,message});
+      return res.json({status,message,...(mismatches.length ? {reason:'RECIPIENT_MISMATCH'} : {})});
     }
     provider = resolved.destination.id;
     detectedResult = resolved.result;
