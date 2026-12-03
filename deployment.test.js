@@ -76,7 +76,8 @@ test('database sessions, staff accounts and verification survive a server restar
     assert.equal((await request('/login',{user:'testadmin',password:'OriginalAdmin123!'})).code,401);
     assert.equal((await request('/login',{user:'testadmin',password:'UpdatedAdmin123!'})).code,200);
     assert.equal((await request('/verify',{provider:'demo',reference:'DEMO-1001',expectedAmount:'1000'},admin.cookie)).body.status,'DUPLICATE');
-    const staff=await request('/login',{user:'newstaff',password:'StaffPassword123!'});
+    const staff=await request('/login',{user:'  NEWSTAFF  ',password:'StaffPassword123!'});
+    assert.equal(staff.code,200);
     assert.equal(staff.body.role,'cashier');
     assert.equal((await request('/staff',undefined,staff.cookie)).code,403);
     assert.equal((await request('/logout',{},staff.cookie)).code,200);

@@ -76,7 +76,11 @@ app.get('/api/config',(_req,res)=>res.json({demo,ocr:Boolean(process.env.GEMINI_
 app.post('/api/login',rateLimit({windowMs:60_000,limit:15}), async (req,res)=>{
   const {user,password} = req.body || {};
   if (typeof user!=='string' || typeof password!=='string' || user.includes('\0') || password.length>1024) return res.status(401).json({message:'Invalid username or password.'});
-  const selected = (await query('SELECT id,name,role,salt,password_hash FROM staff_accounts WHERE id=$1',[user])).rows[0];
+  const normalizedUser = user.trim().toLowerCase();
+  const selected = (await query(
+    'SELECT id,name,role,salt,password_hash FROM staff_accounts WHERE id=$1 OR id=$2 ORDER BY (id=$1) DESC LIMIT 1',
+    [user,normalizedUser]
+  )).rows[0];
   const hash = await derivePassword(password,selected?.salt || dummySalt,64);
   const matches = timingSafeEqual(hash,selected ? Buffer.from(selected.password_hash,'hex') : dummyHash);
   if (!selected || !matches) return res.status(401).json({message:'Invalid username or password.'});

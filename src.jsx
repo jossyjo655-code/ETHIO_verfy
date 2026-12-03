@@ -43,12 +43,12 @@ function Login({onLogin,staffSetup,onStaffSetup}) {
     finally {setBusy(false);}
   }
   return <main className="login"><form className="panel login-card" onSubmit={submit}>
-    <Brand/><h1>{staffSetup?'Administrator sign-in':'Staff sign-in'}</h1><p>{staffSetup?'Sign in as an administrator to add a staff account.':'Enter the username and password provided by your administrator.'}</p>
+    <Brand/><h1>{staffSetup?'Administrator sign-in':'Staff sign-in'}</h1><p>{staffSetup?'Sign in with your administrator account to manage staff.':'Use your staff username and password. Ask your administrator for an account if you don’t have one.'}</p>
     <label>Username<input name="user" autoComplete="username" autoCapitalize="none" spellCheck="false" required/></label>
     <label>Password<input name="password" type="password" autoComplete="current-password" required/></label>
     {error && <p role="alert" className="error">{error}</p>}
     <button className="primary" disabled={busy}>{busy?'Signing in…':'Sign in'} <ChevronRight size={17}/></button>
-    <button type="button" className="secondary" disabled={busy} onClick={()=>{setError('');onStaffSetup();}}>{staffSetup?'Back to staff sign-in':'Add staff account'}</button>
+    <button type="button" className="secondary" disabled={busy} onClick={()=>{setError('');onStaffSetup();}}>{staffSetup?'Back to staff sign-in':'Manage staff accounts (admin)'}</button>
   </form></main>;
 }
 function Brand(){return <div className="brand"><img src={brandLogo} alt="ETHIO verify - Payment Operations" width={1792} height={592}/></div>;}
