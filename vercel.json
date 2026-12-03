@@ -6,6 +6,7 @@
   "regions": ["fra1"],
   "functions": {
     "api/index.js": {
+      "includeFiles": "supabase-db-ca.crt",
       "maxDuration": 60
     }
   },
